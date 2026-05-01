@@ -8,6 +8,8 @@ app.use(express.json());
 
 // In-memory Ledger DB (Mocking Hyperledger Fabric State)
 const ledger = [];
+const adminQueue = []; // Queue for Auditor proposals, Public reports, and AI alerts
+
 
 // Seed Data
 ledger.push({
@@ -21,9 +23,24 @@ ledger.push({
   is_anomalous: false
 });
 
-// Middleware to simulate RBAC based on headers
+// Mock Authentication
+app.post('/api/auth/login', (req, res) => {
+  const { username, role } = req.body;
+  if (!username || !role) return res.status(400).json({ error: "Username and role required" });
+  
+  // Return a mock token (in a real app, this would be a JWT)
+  const token = `mock-token-${role}-${username}`;
+  res.json({ token, role, username });
+});
+
+// Middleware to simulate RBAC based on token
 const requireRole = (roles) => (req, res, next) => {
-  const userRole = req.headers['x-user-role'];
+  const authHeader = req.headers['authorization'];
+  if (!authHeader || !authHeader.startsWith('Bearer mock-token-')) {
+    return res.status(401).json({ error: "Unauthorized: Please log in" });
+  }
+  
+  const userRole = authHeader.split('-')[2]; // extracts role from 'mock-token-role-user'
   if (!userRole || !roles.includes(userRole)) {
     return res.status(403).json({ error: "Access Denied: Insufficient Permissions" });
   }
@@ -35,7 +52,6 @@ app.post('/api/transactions', requireRole(['admin']), (req, res) => {
   const { from_account_id, to_account_id, amount, purpose } = req.body;
   
   // Simulate ML Pipeline Flagging
-  // If amount > 500k, flag as anomalous
   const is_anomalous = amount > 500000;
   
   const tx = {
@@ -55,7 +71,44 @@ app.post('/api/transactions', requireRole(['admin']), (req, res) => {
   };
   
   ledger.push(tx);
+
+  // If AI flags it, report it to the Admin queue immediately
+  if (is_anomalous) {
+    adminQueue.push({
+      id: uuidv4(),
+      type: 'AI_ALERT',
+      tx_id: tx.tx_id,
+      details: tx,
+      timestamp: new Date().toISOString()
+    });
+  }
+
   res.status(201).json(tx);
+});
+
+// 1b. Auditor Propose/Update Endpoint
+app.post('/api/transactions/propose', requireRole(['auditor']), (req, res) => {
+  const { tx_id, from_account_id, to_account_id, amount, purpose } = req.body;
+  
+  const proposal = {
+    id: uuidv4(),
+    type: 'AUDITOR_PROPOSAL',
+    proposed_tx: {
+      tx_id: tx_id || uuidv4(),
+      timestamp: new Date().toISOString(),
+      from_account_id,
+      to_account_id,
+      amount,
+      purpose,
+      status: "PENDING_ADMIN_APPROVAL",
+      signatures: ["auditor_sig"]
+    },
+    timestamp: new Date().toISOString(),
+    is_update: !!tx_id
+  };
+
+  adminQueue.push(proposal);
+  res.status(201).json({ message: "Proposal sent to Admin for approval", proposal });
 });
 
 // 2. Query Ledger (Auditor - Full Access)
@@ -77,16 +130,51 @@ app.get('/api/public/transactions', requireRole(['public', 'auditor', 'admin']),
   res.json(redactedLedger);
 });
 
-// 4. Update Transaction Status (Auditor)
-app.put('/api/transactions/:tx_id/status', requireRole(['auditor']), (req, res) => {
+// 4. Public Report Endpoint
+app.post('/api/transactions/:tx_id/report', requireRole(['public']), (req, res) => {
   const tx = ledger.find(t => t.tx_id === req.params.tx_id);
   if (!tx) return res.status(404).json({ error: "Transaction not found" });
+
+  adminQueue.push({
+    id: uuidv4(),
+    type: 'PUBLIC_REPORT',
+    tx_id: tx.tx_id,
+    timestamp: new Date().toISOString(),
+    message: "A citizen has flagged this transaction as suspicious."
+  });
+
+  res.json({ message: "Report successfully submitted to Admin." });
+});
+
+// 5. Admin Queue (Fetch all alerts/proposals/reports)
+app.get('/api/admin/queue', requireRole(['admin']), (req, res) => {
+  res.json(adminQueue);
+});
+
+// 6. Admin Approve/Reject Proposal
+app.put('/api/admin/queue/:id/approve', requireRole(['admin']), (req, res) => {
+  const { action } = req.body; // 'APPROVE' or 'REJECT'
+  const itemIndex = adminQueue.findIndex(q => q.id === req.params.id);
   
-  tx.status = req.body.status;
-  if(req.body.annotation) {
-    tx.auditor_annotation = req.body.annotation;
+  if (itemIndex === -1) return res.status(404).json({ error: "Item not found in queue" });
+  
+  const item = adminQueue[itemIndex];
+  
+  if (item.type === 'AUDITOR_PROPOSAL' && action === 'APPROVE') {
+    if (item.is_update) {
+      const existingTxIndex = ledger.findIndex(t => t.tx_id === item.proposed_tx.tx_id);
+      if(existingTxIndex !== -1) {
+         ledger[existingTxIndex] = { ...ledger[existingTxIndex], ...item.proposed_tx, status: "UPDATED" };
+      }
+    } else {
+      item.proposed_tx.status = "CREATED";
+      ledger.push(item.proposed_tx);
+    }
   }
-  res.json(tx);
+
+  // Remove from queue after processing
+  adminQueue.splice(itemIndex, 1);
+  res.json({ message: `Item ${action}D successfully` });
 });
 
 const PORT = process.env.PORT || 3000;

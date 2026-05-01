@@ -39,9 +39,37 @@
             justify-content: center;
             border: 1px solid var(--border-color);
         }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            align-items: center; justify-content: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: var(--panel-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            width: 350px;
+            text-align: center;
+            backdrop-filter: blur(12px);
+        }
     </style>
 </head>
 <body>
+    <!-- Login Modal -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content animate-fade-in">
+            <h3 id="loginTitle" style="margin-bottom: 1.5rem;">Login</h3>
+            <input type="text" id="usernameInput" placeholder="Enter Username" required>
+            <button class="btn btn-primary" style="width: 100%;" onclick="performLogin()">Verify & Login</button>
+            <button class="btn btn-outline" style="width: 100%; margin-top: 0.5rem;" onclick="closeModal()">Cancel</button>
+            <div id="loginError" style="color: var(--danger-color); margin-top: 1rem; font-size: 0.85rem;"></div>
+        </div>
+    </div>
+
     <div class="container animate-fade-in">
         <nav>
             <div class="nav-brand">GovChain <span style="color:var(--accent-color)">Ledger</span></div>
@@ -58,25 +86,58 @@
             </p>
 
             <div class="role-cards">
-                <div class="glass-panel role-card" onclick="location.href='dashboards/public.html'">
+                <div class="glass-panel role-card" onclick="openLogin('public', 'Public Portal Login')">
                     <div class="icon-container">🌍</div>
                     <h3>Public Portal</h3>
-                    <p style="font-size: 0.9rem; text-align: center;">View redacted transactions and download cryptographic Merkle proofs for verification.</p>
+                    <p style="font-size: 0.9rem; text-align: center;">View redacted transactions and report suspicious activities.</p>
                 </div>
 
-                <div class="glass-panel role-card" onclick="location.href='dashboards/auditor.html'">
+                <div class="glass-panel role-card" onclick="openLogin('auditor', 'Auditor Node Login')">
                     <div class="icon-container">🛡️</div>
                     <h3>Auditor Node</h3>
-                    <p style="font-size: 0.9rem; text-align: center;">Access raw ledger data, view AI anomaly flags, and perform forensic analytics.</p>
+                    <p style="font-size: 0.9rem; text-align: center;">Access raw ledger data and propose updates/additions to the ledger.</p>
                 </div>
 
-                <div class="glass-panel role-card" onclick="location.href='dashboards/admin.html'">
+                <div class="glass-panel role-card" onclick="openLogin('admin', 'System Admin Login')">
                     <div class="icon-container">⚙️</div>
                     <h3>System Admin</h3>
-                    <p style="font-size: 0.9rem; text-align: center;">Ingest transactions, manage organization metadata, and monitor system health.</p>
+                    <p style="font-size: 0.9rem; text-align: center;">Review proposals, manage AI flags, and approve transactions.</p>
                 </div>
             </div>
         </main>
     </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        let selectedRole = '';
+        let selectedUrl = '';
+
+        function openLogin(role, title) {
+            selectedRole = role;
+            selectedUrl = `dashboards/${role}.html`;
+            document.getElementById('loginTitle').innerText = title;
+            document.getElementById('loginModal').style.display = 'flex';
+            document.getElementById('loginError').innerText = '';
+        }
+
+        function closeModal() {
+            document.getElementById('loginModal').style.display = 'none';
+        }
+
+        async function performLogin() {
+            const username = document.getElementById('usernameInput').value;
+            if(!username) {
+                document.getElementById('loginError').innerText = 'Username is required.';
+                return;
+            }
+
+            const success = await login(username, selectedRole);
+            if(success) {
+                window.location.href = selectedUrl;
+            } else {
+                document.getElementById('loginError').innerText = 'Login failed. Is the server running?';
+            }
+        }
+    </script>
 </body>
 </html>

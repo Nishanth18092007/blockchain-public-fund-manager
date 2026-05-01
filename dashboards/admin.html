@@ -65,12 +65,77 @@
                     <li style="display:flex; justify-content:space-between;"><span>Threshold HSM Shares</span> <span>2/3 Required</span></li>
                 </ul>
             </div>
-
+        </main>
+        
+        <main style="margin-top: 2rem;">
+            <div class="glass-panel" style="width: 100%;">
+                <h3 style="display: flex; justify-content: space-between;">
+                    Approval Queue & Alerts 
+                    <button class="btn btn-outline" style="padding: 0.2rem 0.5rem; font-size:0.75rem;" onclick="loadQueue()">Refresh Queue</button>
+                </h3>
+                <p style="margin-bottom: 1.5rem; font-size: 0.9rem; color: var(--text-muted);">Review Auditor proposals, Public reports, and AI anomaly alerts.</p>
+                
+                <table id="queueTable">
+                    <thead>
+                        <tr>
+                            <th>Type</th>
+                            <th>Timestamp</th>
+                            <th>Details</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
         </main>
     </div>
 
     <script src="../js/api.js"></script>
     <script>
+        async function loadQueue() {
+            const queue = await fetchAdminQueue();
+            const tbody = document.querySelector('#queueTable tbody');
+            tbody.innerHTML = '';
+            
+            if(queue.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:var(--success-color);">No pending items in queue!</td></tr>';
+                return;
+            }
+
+            queue.forEach(item => {
+                const tr = document.createElement('tr');
+                let detailsText = '';
+                let actionButtons = `<button class="btn btn-outline" style="padding:0.25rem; font-size:0.75rem" onclick="approveItem('${item.id}', 'ACKNOWLEDGE')">Ack</button>`;
+
+                if (item.type === 'AUDITOR_PROPOSAL') {
+                    detailsText = `<strong>${item.is_update ? 'Update' : 'Addition'}</strong>: $${item.proposed_tx.amount} to ${item.proposed_tx.to_account_id}`;
+                    actionButtons = `
+                        <button class="btn btn-outline" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--success-color); border-color:var(--success-color)" onclick="approveItem('${item.id}', 'APPROVE')">Approve</button>
+                        <button class="btn btn-outline" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--danger-color); border-color:var(--danger-color)" onclick="approveItem('${item.id}', 'REJECT')">Reject</button>
+                    `;
+                } else if (item.type === 'AI_ALERT') {
+                    detailsText = `<span style="color:var(--danger-color)"><strong>ML FLAG</strong></span>: Tx ${item.tx_id.substring(0,8)}... - ${item.details.ml_explainability?.reasons[0]}`;
+                } else if (item.type === 'PUBLIC_REPORT') {
+                    detailsText = `<span style="color:var(--warning-color)"><strong>PUBLIC REPORT</strong></span>: Tx ${item.tx_id.substring(0,8)}... - ${item.message}`;
+                }
+
+                tr.innerHTML = `
+                    <td><span class="badge" style="background:rgba(255,255,255,0.1)">${item.type}</span></td>
+                    <td>${new Date(item.timestamp).toLocaleString()}</td>
+                    <td>${detailsText}</td>
+                    <td>${actionButtons}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function approveItem(id, action) {
+            await approveQueueItem(id, action);
+            loadQueue(); // refresh
+        }
+
         document.getElementById('ingestForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const btn = e.target.querySelector('button');
@@ -88,15 +153,18 @@
             if(res && res.tx_id) {
                 document.getElementById('txResult').innerHTML = `Success! Tx Hash: <br>${res.tx_id}`;
                 if(res.is_anomalous) {
-                    document.getElementById('txResult').innerHTML += `<br><span style="color:var(--danger-color)">Note: Flagged by ML pipeline.</span>`;
+                    document.getElementById('txResult').innerHTML += `<br><span style="color:var(--danger-color)">Note: Flagged by ML pipeline. Sent to Admin queue.</span>`;
                 }
             } else {
-                document.getElementById('txResult').innerHTML = `<span style="color:var(--danger-color)">Error ingesting transaction. Server running?</span>`;
+                document.getElementById('txResult').innerHTML = `<span style="color:var(--danger-color)">Error ingesting transaction. Check authentication/server.</span>`;
             }
 
             btn.innerText = 'Sign & Submit to Ledger';
             btn.disabled = false;
+            loadQueue(); // Refresh queue just in case an AI alert popped up
         });
+
+        window.onload = loadQueue;
     </script>
 </body>
 </html>

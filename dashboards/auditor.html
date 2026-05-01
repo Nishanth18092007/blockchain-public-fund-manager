@@ -31,6 +31,26 @@
             </div>
 
             <div class="glass-panel" style="margin-top: 2rem;">
+                <h3>Propose Transaction Update / Addition</h3>
+                <p style="margin-bottom: 1rem; font-size: 0.9rem; color: var(--text-muted);">Auditors cannot write directly to the ledger. Submit a proposal for Admin approval.</p>
+                <form id="proposeForm" style="display: grid; gap: 1rem;">
+                    <input type="text" id="propTxId" placeholder="Tx ID (Leave blank for new addition)">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <input type="text" id="propFrom" placeholder="From Agency" required>
+                        <input type="text" id="propTo" placeholder="To Vendor" required>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <input type="number" id="propAmount" placeholder="Amount (USD)" required>
+                        <select id="propPurpose">
+                            <option>Audit Correction</option>
+                            <option>Reconciliation</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Submit Proposal to Admin</button>
+                </form>
+            </div>
+
+            <div class="glass-panel" style="margin-top: 2rem;">
                 <h3>Raw Ledger (Full Access)</h3>
                 <table id="ledgerTable">
                     <thead>
@@ -53,6 +73,22 @@
 
     <script src="../js/api.js"></script>
     <script>
+        document.getElementById('proposeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                tx_id: document.getElementById('propTxId').value || undefined,
+                from_account_id: document.getElementById('propFrom').value,
+                to_account_id: document.getElementById('propTo').value,
+                amount: parseFloat(document.getElementById('propAmount').value),
+                purpose: document.getElementById('propPurpose').value
+            };
+            const res = await proposeTransaction(payload);
+            if(res) {
+                alert('Proposal submitted to Admin!');
+                e.target.reset();
+            }
+        });
+
         async function loadLedger() {
             const data = await fetchLedger('auditor');
             const tbody = document.querySelector('#ledgerTable tbody');

@@ -54,10 +54,20 @@
                     <td>${tx.from_account_id}</td>
                     <td style="color: var(--warning-color); font-family: monospace;">${tx.to_account_id}</td>
                     <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
-                    <td><button class="btn btn-outline" style="padding: 0.25rem 0.75rem; font-size: 0.8rem;" onclick="showProof('${tx.tx_id}')">Proof</button></td>
+                    <td>
+                        <button class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" onclick="showProof('${tx.tx_id}')">Proof</button>
+                        <button class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: var(--danger-color); color: var(--danger-color)" onclick="reportTx('${tx.tx_id}')">Report</button>
+                    </td>
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        async function reportTx(txId) {
+            if(confirm('Are you sure you want to report this transaction as suspicious to the Admin?')) {
+                const res = await reportTransaction(txId);
+                if(res) alert(res.message || 'Report submitted!');
+            }
         }
 
         function showProof(txId) {
