@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auditor Node - GovChain</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .alert-card {
+            background: rgba(255, 75, 75, 0.1);
+            border-left: 4px solid var(--danger-color);
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container animate-fade-in">
+        <nav>
+            <div class="nav-brand">GovChain <span style="color:var(--danger-color)">Auditor Node</span></div>
+            <a href="../index.html" class="btn btn-outline">Back to Home</a>
+        </nav>
+
+        <main style="margin-top: 2rem;">
+            <h2>Forensic Analytics Dashboard</h2>
+            <p>Access raw, unredacted ledger entries and review AI-flagged anomalous transactions.</p>
+            
+            <div id="alertsContainer" style="margin-top: 2rem;">
+                <!-- Alerts populated by JS -->
+            </div>
+
+            <div class="glass-panel" style="margin-top: 2rem;">
+                <h3>Raw Ledger (Full Access)</h3>
+                <table id="ledgerTable">
+                    <thead>
+                        <tr>
+                            <th>Tx ID</th>
+                            <th>Date</th>
+                            <th>Amount (USD)</th>
+                            <th>Sender</th>
+                            <th>Recipient (Cleartext)</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script>
+        async function loadLedger() {
+            const data = await fetchLedger('auditor');
+            const tbody = document.querySelector('#ledgerTable tbody');
+            const alertsContainer = document.getElementById('alertsContainer');
+            tbody.innerHTML = '';
+            alertsContainer.innerHTML = '';
+            
+            data.forEach(tx => {
+                // Table
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-family: monospace; font-size: 0.85rem;">${tx.tx_id.substring(0,8)}...</td>
+                    <td>${new Date(tx.timestamp).toLocaleString()}</td>
+                    <td style="font-weight:bold;">$${tx.amount.toLocaleString()}</td>
+                    <td>${tx.from_account_id}</td>
+                    <td style="color: var(--success-color);">${tx.to_account_id}</td>
+                    <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
+                `;
+                tbody.appendChild(tr);
+
+                // AI Alerts
+                if(tx.is_anomalous) {
+                    const alertDiv = document.createElement('div');
+                    alertDiv.className = 'alert-card';
+                    alertDiv.innerHTML = `
+                        <div style="display:flex; justify-content: space-between; align-items:center;">
+                            <strong>⚠️ High Severity ML Alert: Transaction ${tx.tx_id.substring(0,8)}...</strong>
+                            <span style="font-size:0.85rem; background:var(--danger-color); color:#fff; padding:2px 6px; border-radius:4px;">Score: ${tx.ml_explainability?.score || 0.9}</span>
+                        </div>
+                        <p style="margin-top:0.5rem; font-size:0.9rem;"><strong>Reason:</strong> ${tx.ml_explainability?.reasons.join(', ')}</p>
+                        <button class="btn btn-outline" style="margin-top: 1rem; padding: 0.3rem 1rem; font-size:0.8rem; border-color:var(--danger-color); color:var(--danger-color)">Request Threshold Decryption</button>
+                    `;
+                    alertsContainer.appendChild(alertDiv);
+                }
+            });
+            
+            if(alertsContainer.innerHTML === '') {
+                alertsContainer.innerHTML = '<p style="color: var(--success-color)">✓ No active ML anomalies detected.</p>';
+            }
+        }
+
+        window.onload = loadLedger;
+    </script>
+</body>
+</html>

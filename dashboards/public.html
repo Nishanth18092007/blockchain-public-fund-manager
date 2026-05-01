@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Dashboard - GovChain</title>
+    <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+    <div class="container animate-fade-in">
+        <nav>
+            <div class="nav-brand">GovChain <span style="color:var(--accent-color)">Public View</span></div>
+            <a href="../index.html" class="btn btn-outline">Back to Home</a>
+        </nav>
+
+        <main style="margin-top: 2rem;">
+            <h2>Public Ledger (Redacted)</h2>
+            <p>This view guarantees data immutability while preserving citizen and vendor privacy through redaction.</p>
+            
+            <div class="glass-panel" style="margin-top: 2rem;">
+                <table id="ledgerTable">
+                    <thead>
+                        <tr>
+                            <th>Tx ID</th>
+                            <th>Date</th>
+                            <th>Amount (USD)</th>
+                            <th>Sender</th>
+                            <th>Recipient (Redacted)</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script>
+        async function loadLedger() {
+            const data = await fetchLedger('public');
+            const tbody = document.querySelector('#ledgerTable tbody');
+            tbody.innerHTML = '';
+            
+            data.forEach(tx => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-family: monospace; font-size: 0.85rem;">${tx.tx_id.substring(0,8)}...</td>
+                    <td>${new Date(tx.timestamp).toLocaleDateString()}</td>
+                    <td style="font-weight:bold;">$${tx.amount.toLocaleString()}</td>
+                    <td>${tx.from_account_id}</td>
+                    <td style="color: var(--warning-color); font-family: monospace;">${tx.to_account_id}</td>
+                    <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
+                    <td><button class="btn btn-outline" style="padding: 0.25rem 0.75rem; font-size: 0.8rem;" onclick="showProof('${tx.tx_id}')">Proof</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function showProof(txId) {
+            const proof = generateMerkleProof(txId);
+            alert(`Merkle Proof for ${txId.substring(0,8)}...\n\nRoot: ${proof.merkle_root.substring(0,16)}...\nAnchor Tx: ${proof.anchor_tx.substring(0,16)}...\nStatus: ${proof.status}`);
+        }
+
+        window.onload = loadLedger;
+    </script>
+</body>
+</html>

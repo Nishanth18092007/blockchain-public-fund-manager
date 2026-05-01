@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - GovChain</title>
+    <link rel="stylesheet" href="../css/styles.css">
+    <style>
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container animate-fade-in">
+        <nav>
+            <div class="nav-brand">GovChain <span style="color:var(--success-color)">System Admin</span></div>
+            <a href="../index.html" class="btn btn-outline">Back to Home</a>
+        </nav>
+
+        <main style="margin-top: 2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+            
+            <div class="glass-panel">
+                <h3>Ingest Transaction</h3>
+                <p style="margin-bottom: 1.5rem; font-size: 0.9rem;">Manually inject a signed transaction into the permissioned ledger.</p>
+                
+                <form id="ingestForm">
+                    <div class="form-grid">
+                        <div>
+                            <label style="font-size:0.85rem; color:var(--text-muted)">From Agency</label>
+                            <input type="text" id="fromAccount" required value="Dept_of_Health">
+                        </div>
+                        <div>
+                            <label style="font-size:0.85rem; color:var(--text-muted)">To Vendor</label>
+                            <input type="text" id="toAccount" required value="vendor_002 (MedCorp)">
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div>
+                            <label style="font-size:0.85rem; color:var(--text-muted)">Amount (USD)</label>
+                            <input type="number" id="amount" required value="100000">
+                        </div>
+                        <div>
+                            <label style="font-size:0.85rem; color:var(--text-muted)">Purpose</label>
+                            <select id="purpose">
+                                <option>Infrastructure</option>
+                                <option>Procurement</option>
+                                <option>Grants</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Sign & Submit to Ledger</button>
+                </form>
+                <div id="txResult" style="margin-top: 1rem; font-family: monospace; font-size: 0.85rem; color: var(--success-color);"></div>
+            </div>
+
+            <div class="glass-panel">
+                <h3>Network Health</h3>
+                <ul style="list-style: none; margin-top: 1.5rem; line-height: 2.5;">
+                    <li style="display:flex; justify-content:space-between;"><span>Fabric Peers Connected</span> <span style="color:var(--success-color)">4/4 Active</span></li>
+                    <li style="display:flex; justify-content:space-between;"><span>Ethereum Anchor Status</span> <span style="color:var(--success-color)">Synced (Block 19.2M)</span></li>
+                    <li style="display:flex; justify-content:space-between;"><span>ML Inference Latency</span> <span>42ms</span></li>
+                    <li style="display:flex; justify-content:space-between;"><span>Threshold HSM Shares</span> <span>2/3 Required</span></li>
+                </ul>
+            </div>
+
+        </main>
+    </div>
+
+    <script src="../js/api.js"></script>
+    <script>
+        document.getElementById('ingestForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = e.target.querySelector('button');
+            btn.innerText = 'Processing...';
+            btn.disabled = true;
+
+            const payload = {
+                from_account_id: document.getElementById('fromAccount').value,
+                to_account_id: document.getElementById('toAccount').value,
+                amount: parseFloat(document.getElementById('amount').value),
+                purpose: document.getElementById('purpose').value
+            };
+
+            const res = await ingestTransaction(payload);
+            if(res && res.tx_id) {
+                document.getElementById('txResult').innerHTML = `Success! Tx Hash: <br>${res.tx_id}`;
+                if(res.is_anomalous) {
+                    document.getElementById('txResult').innerHTML += `<br><span style="color:var(--danger-color)">Note: Flagged by ML pipeline.</span>`;
+                }
+            } else {
+                document.getElementById('txResult').innerHTML = `<span style="color:var(--danger-color)">Error ingesting transaction. Server running?</span>`;
+            }
+
+            btn.innerText = 'Sign & Submit to Ledger';
+            btn.disabled = false;
+        });
+    </script>
+</body>
+</html>

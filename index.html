@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Public Fund Transparency Portal</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .hero {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            min-height: 80vh;
+        }
+        .role-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+            width: 100%;
+        }
+        .role-card {
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .icon-container {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            background: var(--panel-bg);
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+    <div class="container animate-fade-in">
+        <nav>
+            <div class="nav-brand">GovChain <span style="color:var(--accent-color)">Ledger</span></div>
+            <div>
+                <a href="https://github.com/hyperledger/fabric" target="_blank" class="btn btn-outline">Documentation</a>
+            </div>
+        </nav>
+
+        <main class="hero">
+            <h1>Transparent. Immutable. Secure.</h1>
+            <p style="max-width: 600px; margin-bottom: 2rem;">
+                A blockchain-powered architecture for public fund tracking. 
+                Choose your role to access the permissioned network.
+            </p>
+
+            <div class="role-cards">
+                <div class="glass-panel role-card" onclick="location.href='dashboards/public.html'">
+                    <div class="icon-container">🌍</div>
+                    <h3>Public Portal</h3>
+                    <p style="font-size: 0.9rem; text-align: center;">View redacted transactions and download cryptographic Merkle proofs for verification.</p>
+                </div>
+
+                <div class="glass-panel role-card" onclick="location.href='dashboards/auditor.html'">
+                    <div class="icon-container">🛡️</div>
+                    <h3>Auditor Node</h3>
+                    <p style="font-size: 0.9rem; text-align: center;">Access raw ledger data, view AI anomaly flags, and perform forensic analytics.</p>
+                </div>
+
+                <div class="glass-panel role-card" onclick="location.href='dashboards/admin.html'">
+                    <div class="icon-container">⚙️</div>
+                    <h3>System Admin</h3>
+                    <p style="font-size: 0.9rem; text-align: center;">Ingest transactions, manage organization metadata, and monitor system health.</p>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+</html>
