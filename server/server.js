@@ -130,6 +130,15 @@ app.get('/api/public/transactions', requireRole(['public', 'auditor', 'admin']),
   res.json(redactedLedger);
 });
 
+// 3b. Update Transaction Status (Auditor)
+app.put('/api/transactions/:tx_id/status', requireRole(['auditor']), (req, res) => {
+  const tx = ledger.find(t => t.tx_id === req.params.tx_id);
+  if (!tx) return res.status(404).json({ error: "Transaction not found" });
+  
+  tx.status = req.body.status;
+  res.json({ message: "Status updated successfully", tx });
+});
+
 // 4. Public Report Endpoint
 app.post('/api/transactions/:tx_id/report', requireRole(['public']), (req, res) => {
   const tx = ledger.find(t => t.tx_id === req.params.tx_id);
@@ -151,9 +160,9 @@ app.get('/api/admin/queue', requireRole(['admin']), (req, res) => {
   res.json(adminQueue);
 });
 
-// 6. Admin Approve/Reject Proposal
+// 6. Admin Approve/Reject Queue Item
 app.put('/api/admin/queue/:id/approve', requireRole(['admin']), (req, res) => {
-  const { action } = req.body; // 'APPROVE' or 'REJECT'
+  const { action } = req.body; // 'APPROVE' or 'REJECT' (or 'ACKNOWLEDGE')
   const itemIndex = adminQueue.findIndex(q => q.id === req.params.id);
   
   if (itemIndex === -1) return res.status(404).json({ error: "Item not found in queue" });
@@ -170,6 +179,16 @@ app.put('/api/admin/queue/:id/approve', requireRole(['admin']), (req, res) => {
       item.proposed_tx.status = "CREATED";
       ledger.push(item.proposed_tx);
     }
+  } else if (item.type === 'AI_ALERT' && action === 'APPROVE') {
+      const tx = ledger.find(t => t.tx_id === item.tx_id);
+      if (tx) {
+          tx.status = "APPROVED";
+      }
+  } else if (item.type === 'AI_ALERT' && action === 'REJECT') {
+      const tx = ledger.find(t => t.tx_id === item.tx_id);
+      if (tx) {
+          tx.status = "REJECTED";
+      }
   }
 
   // Remove from queue after processing

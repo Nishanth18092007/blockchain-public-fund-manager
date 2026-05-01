@@ -114,6 +114,22 @@ async function approveQueueItem(id, action) {
     }
 }
 
+async function updateTransactionStatus(txId, status) {
+    try {
+        const response = await fetch(`${API_URL}/transactions/${txId}/status`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                ...getAuthHeader()
+            },
+            body: JSON.stringify({ status })
+        });
+        return await response.json();
+    } catch (e) {
+        console.error("Failed to update status", e);
+    }
+}
+
 function generateMerkleProof(txId) {
     return {
         tx_hash: "0x" + Math.random().toString(16).substr(2, 64),

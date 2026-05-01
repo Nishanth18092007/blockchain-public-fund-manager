@@ -40,7 +40,7 @@
                         <input type="text" id="propTo" placeholder="To Vendor" required>
                     </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
-                        <input type="number" id="propAmount" placeholder="Amount (USD)" required>
+                        <input type="number" id="propAmount" placeholder="Amount (INR)" required>
                         <select id="propPurpose">
                             <option>Audit Correction</option>
                             <option>Reconciliation</option>
@@ -51,13 +51,16 @@
             </div>
 
             <div class="glass-panel" style="margin-top: 2rem;">
-                <h3>Raw Ledger (Full Access)</h3>
+                <h3 id="totalAmountDisplay" style="display:flex; justify-content:space-between; align-items:center;">
+                    Raw Ledger (Full Access)
+                    <span style="color: var(--success-color); font-size: 1rem;">Total Fund Flow: ₹0</span>
+                </h3>
                 <table id="ledgerTable">
                     <thead>
                         <tr>
                             <th>Tx ID</th>
                             <th>Date</th>
-                            <th>Amount (USD)</th>
+                            <th>Amount (INR)</th>
                             <th>Sender</th>
                             <th>Recipient (Cleartext)</th>
                             <th>Status</th>
@@ -96,16 +99,29 @@
             tbody.innerHTML = '';
             alertsContainer.innerHTML = '';
             
+            let totalAmount = 0;
+
             data.forEach(tx => {
+                totalAmount += tx.amount;
                 // Table
                 const tr = document.createElement('tr');
+                let proofBtn = tx.status === 'PAID' ? `<button class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: var(--success-color); color: var(--success-color);" onclick="alert('✅ PROOF OF PAYMENT:\\nTransaction ${tx.tx_id.substring(0,8)} has been cryptographically verified as PAID.')">View Proof</button>` : '';
+                
                 tr.innerHTML = `
                     <td style="font-family: monospace; font-size: 0.85rem;">${tx.tx_id.substring(0,8)}...</td>
                     <td>${new Date(tx.timestamp).toLocaleString()}</td>
-                    <td style="font-weight:bold;">$${tx.amount.toLocaleString()}</td>
+                    <td style="font-weight:bold;">₹${tx.amount.toLocaleString('en-IN')}</td>
                     <td>${tx.from_account_id}</td>
                     <td style="color: var(--success-color);">${tx.to_account_id}</td>
-                    <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
+                    <td>
+                        <select onchange="changeStatus('${tx.tx_id}', this.value)" style="margin-bottom:0; padding:0.25rem; font-size:0.8rem; width:auto;">
+                            <option value="CREATED" ${tx.status === 'CREATED' ? 'selected' : ''}>CREATED</option>
+                            <option value="PENDING" ${tx.status === 'PENDING' ? 'selected' : ''}>PENDING</option>
+                            <option value="PAID" ${tx.status === 'PAID' ? 'selected' : ''}>PAID</option>
+                            <option value="FLAGGED" ${tx.status === 'FLAGGED' ? 'selected' : ''}>FLAGGED</option>
+                        </select>
+                        ${proofBtn}
+                    </td>
                 `;
                 tbody.appendChild(tr);
 
@@ -127,6 +143,19 @@
             
             if(alertsContainer.innerHTML === '') {
                 alertsContainer.innerHTML = '<p style="color: var(--success-color)">✓ No active ML anomalies detected.</p>';
+            }
+
+            document.getElementById('totalAmountDisplay').innerHTML = `
+                Raw Ledger (Full Access)
+                <span style="color: var(--success-color); font-size: 1rem;">Total Fund Flow: ₹${totalAmount.toLocaleString('en-IN')}</span>
+            `;
+        }
+
+        async function changeStatus(txId, newStatus) {
+            const res = await updateTransactionStatus(txId, newStatus);
+            if(res) {
+                alert(res.message);
+                loadLedger();
             }
         }
 

@@ -23,6 +23,7 @@
         <main style="margin-top: 2rem; display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
             
             <div class="glass-panel">
+                <h3 id="totalAmountDisplay" style="margin-bottom: 1rem; color: var(--success-color);">Total Fund Flow: ₹0</h3>
                 <h3>Ingest Transaction</h3>
                 <p style="margin-bottom: 1.5rem; font-size: 0.9rem;">Manually inject a signed transaction into the permissioned ledger.</p>
                 
@@ -39,7 +40,7 @@
                     </div>
                     <div class="form-grid">
                         <div>
-                            <label style="font-size:0.85rem; color:var(--text-muted)">Amount (USD)</label>
+                            <label style="font-size:0.85rem; color:var(--text-muted)">Amount (INR)</label>
                             <input type="number" id="amount" required value="100000">
                         </div>
                         <div>
@@ -95,6 +96,11 @@
     <script src="../js/api.js"></script>
     <script>
         async function loadQueue() {
+            // Load ledger to calculate total amount
+            const ledger = await fetchLedger('admin');
+            const totalAmount = ledger.reduce((sum, tx) => sum + tx.amount, 0);
+            document.getElementById('totalAmountDisplay').innerText = `Total Fund Flow: ₹${totalAmount.toLocaleString('en-IN')}`;
+
             const queue = await fetchAdminQueue();
             const tbody = document.querySelector('#queueTable tbody');
             tbody.innerHTML = '';
@@ -110,13 +116,17 @@
                 let actionButtons = `<button class="btn btn-outline" style="padding:0.25rem; font-size:0.75rem" onclick="approveItem('${item.id}', 'ACKNOWLEDGE')">Ack</button>`;
 
                 if (item.type === 'AUDITOR_PROPOSAL') {
-                    detailsText = `<strong>${item.is_update ? 'Update' : 'Addition'}</strong>: $${item.proposed_tx.amount} to ${item.proposed_tx.to_account_id}`;
+                    detailsText = `<strong>${item.is_update ? 'Update' : 'Addition'}</strong>: ₹${item.proposed_tx.amount.toLocaleString('en-IN')} to ${item.proposed_tx.to_account_id}`;
                     actionButtons = `
                         <button class="btn btn-outline" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--success-color); border-color:var(--success-color)" onclick="approveItem('${item.id}', 'APPROVE')">Approve</button>
                         <button class="btn btn-outline" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--danger-color); border-color:var(--danger-color)" onclick="approveItem('${item.id}', 'REJECT')">Reject</button>
                     `;
                 } else if (item.type === 'AI_ALERT') {
                     detailsText = `<span style="color:var(--danger-color)"><strong>ML FLAG</strong></span>: Tx ${item.tx_id.substring(0,8)}... - ${item.details.ml_explainability?.reasons[0]}`;
+                    actionButtons = `
+                        <button class="btn btn-outline" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--success-color); border-color:var(--success-color)" onclick="approveItem('${item.id}', 'APPROVE')">Approve Tx</button>
+                        <button class="btn btn-outline" style="padding:0.25rem 0.5rem; font-size:0.75rem; color:var(--danger-color); border-color:var(--danger-color)" onclick="approveItem('${item.id}', 'REJECT')">Reject Tx</button>
+                    `;
                 } else if (item.type === 'PUBLIC_REPORT') {
                     detailsText = `<span style="color:var(--warning-color)"><strong>PUBLIC REPORT</strong></span>: Tx ${item.tx_id.substring(0,8)}... - ${item.message}`;
                 }

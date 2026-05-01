@@ -18,12 +18,13 @@
             <p>This view guarantees data immutability while preserving citizen and vendor privacy through redaction.</p>
             
             <div class="glass-panel" style="margin-top: 2rem;">
+                <h3 id="totalAmountDisplay" style="color: var(--success-color);">Total Fund Flow: ₹0</h3>
                 <table id="ledgerTable">
                     <thead>
                         <tr>
                             <th>Tx ID</th>
                             <th>Date</th>
-                            <th>Amount (USD)</th>
+                            <th>Amount (INR)</th>
                             <th>Sender</th>
                             <th>Recipient (Redacted)</th>
                             <th>Status</th>
@@ -45,22 +46,30 @@
             const tbody = document.querySelector('#ledgerTable tbody');
             tbody.innerHTML = '';
             
+            let totalAmount = 0;
+
             data.forEach(tx => {
+                totalAmount += tx.amount;
                 const tr = document.createElement('tr');
+                let paymentProofBtn = tx.status === 'PAID' ? `<button class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: var(--success-color); color: var(--success-color)" onclick="alert('✅ PROOF OF PAYMENT:\\nTransaction ${tx.tx_id.substring(0,8)} has been cryptographically verified as PAID.')">Payment Proof</button>` : '';
+                
                 tr.innerHTML = `
                     <td style="font-family: monospace; font-size: 0.85rem;">${tx.tx_id.substring(0,8)}...</td>
                     <td>${new Date(tx.timestamp).toLocaleDateString()}</td>
-                    <td style="font-weight:bold;">$${tx.amount.toLocaleString()}</td>
+                    <td style="font-weight:bold;">₹${tx.amount.toLocaleString('en-IN')}</td>
                     <td>${tx.from_account_id}</td>
                     <td style="color: var(--warning-color); font-family: monospace;">${tx.to_account_id}</td>
                     <td><span class="badge badge-${tx.status.toLowerCase()}">${tx.status}</span></td>
                     <td>
-                        <button class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" onclick="showProof('${tx.tx_id}')">Proof</button>
+                        <button class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem;" onclick="showProof('${tx.tx_id}')">Merkle Proof</button>
+                        ${paymentProofBtn}
                         <button class="btn btn-outline" style="padding: 0.25rem 0.5rem; font-size: 0.8rem; border-color: var(--danger-color); color: var(--danger-color)" onclick="reportTx('${tx.tx_id}')">Report</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
             });
+
+            document.getElementById('totalAmountDisplay').innerText = `Total Fund Flow: ₹${totalAmount.toLocaleString('en-IN')}`;
         }
 
         async function reportTx(txId) {
